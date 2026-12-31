@@ -204,13 +204,29 @@ When the VM shell opens, type `exit`.
 
 ### Step 2: Export the agent tokens
 
+For GitHub Copilot, create a fine-grained personal access token:
+
+1. Open [GitHub's fine-grained token settings](https://github.com/settings/personal-access-tokens/new).
+2. Name the token, choose an expiration, and enable **Copilot Requests** under
+	**Account permissions**.
+3. Generate the token. In the host terminal, enter it when prompted:
+
+	```bash
+	read -rs -p "GitHub token: " COPILOT_GITHUB_TOKEN; echo
+	export COPILOT_GITHUB_TOKEN
+	```
+
+The token is not displayed while you enter it. For Claude Code, obtain a token
+with `claude setup-token` and export it in the same terminal:
+
 ```bash
-export CLAUDE_CODE_OAUTH_TOKEN=<token>   # from: claude setup-token
-export COPILOT_GITHUB_TOKEN=<token>      # fine-grained token with "Copilot Requests"
+read -rs -p "Claude token: " CLAUDE_CODE_OAUTH_TOKEN; echo
+export CLAUDE_CODE_OAUTH_TOKEN
 ```
 
-Set only one to test only that agent; the other is reported as skipped. The
-tokens are not saved in the VM. Do not commit them or paste them into a chat.
+Set only one to test only that agent; the other is reported as skipped. Run the
+next step in the same terminal so it inherits the token. The tokens are not saved
+in the VM. Do not commit them or paste them into a chat.
 
 ### Step 3: Run the verification
 
@@ -232,8 +248,15 @@ You can also run it without an agent on the host:
 python3 edgepack-skills/skills/edgepack-verify/scripts/verify.py
 ```
 
-Add `--agent claude` or `--agent copilot` to test one agent, or
-`--skill edgepack-detect` to test one skill.
+By default, this tests both agents when their tokens are set. To test only
+GitHub Copilot CLI, run:
+
+```bash
+python3 edgepack-skills/skills/edgepack-verify/scripts/verify.py --agent copilot
+```
+
+Use `--agent claude` to test only Claude Code, or add `--skill edgepack-detect`
+to test one skill.
 
 ### Step 4: Read the report
 
