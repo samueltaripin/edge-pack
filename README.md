@@ -99,6 +99,159 @@ The following video demonstrates the Edge Pack TUI installer workflow:
 
 https://github.com/user-attachments/assets/ef562165-f427-434d-a472-1244b3e430f6
 
+## Test in a Virtual Machine with Claude Code or GitHub Copilot CLI
+
+You can try Edge Pack in a disposable Ubuntu 26.04 VM and roll it back between
+tests instead of re-flashing the device.
+
+> 📌 **Note:** The VM tests the software installation only. No GPU, NPU, IPU, TSN,
+> or vPro hardware is passed through. Do a final validation on a freshly
+> installed supported device.
+
+### Prerequisites
+
+- An x86_64 Linux host with virtualization enabled (`/dev/kvm` exists)
+- `sudo` access, network access, and Python 3 with PyYAML (`python3-yaml`)
+- Capacity for a VM with 4 vCPUs, 8 GB RAM, and up to 80 GB of disk
+- A Claude Code account or a GitHub Copilot subscription
+
+Run all host commands from the repository root.
+
+### Step 1: Create the VM
+
+```bash
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh up
+```
+
+The first run downloads several GB, installs the host and guest packages, and may
+ask for your `sudo` password. On an unsupported host CPU, it makes the VM report
+a supported one (`--spoof-cpu`), which does not validate platform support.
+
+When the VM is ready, you get a shell inside it. Type `exit` to return to the
+host; the VM keeps running.
+
+### Step 2: Install an agent in the VM
+
+Choose one, or run both commands to install both:
+
+```bash
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh prepare claude
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh prepare copilot
+```
+
+### Step 3: Launch the agent
+
+```bash
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh connect claude
+# or
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh connect copilot
+```
+
+Sign in on the first launch:
+
+- **Claude Code:** open the URL it shows and paste the code back.
+- **Copilot CLI:** run `/login`, then enter the one-time code at the URL shown.
+
+### Step 4: Use the Edge Pack skills
+
+You are now in the agent inside the VM, with the repository at `~/edge-pack`.
+For example, ask:
+
+```text
+Is this system supported by Edge Pack?
+```
+
+See the [Edge Pack AI Skills guide](README-AI-SKILLS.md) for the available skills
+and prompts.
+
+### Reset or stop the VM
+
+Exit the agent, then run these on the host:
+
+```bash
+# Restore the clean VM and copy the current repository into it
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh up --reset
+
+# Shut down the VM
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh up --stop
+```
+
+A reset opens a VM shell again (type `exit` to leave it) and removes the agents
+and their sign-ins, so repeat steps 2 and 3.
+
+If you already use an agent in this repository on the host, you can instead ask it
+to "set up the Edge Pack test VM"; see the
+[`edgepack-vm` skill](edgepack-skills/skills/edgepack-vm/SKILL.md).
+
+## Verify the Edge Pack Skills
+
+The [`edgepack-verify` skill](edgepack-skills/skills/edgepack-verify/SKILL.md)
+runs the evals of the other Edge Pack skills inside the test VM with Claude Code
+and GitHub Copilot CLI, then reports which ones failed. It needs the
+[VM prerequisites](#prerequisites) above.
+
+> 📌 **Note:** Verification resets the test VM. Unsaved work in it is lost.
+
+### Step 1: Build the VM
+
+Do this once per machine, from the repository root:
+
+```bash
+bash edgepack-skills/skills/edgepack-vm/scripts/vm-agent.sh up
+```
+
+When the VM shell opens, type `exit`.
+
+### Step 2: Export the agent tokens
+
+```bash
+export CLAUDE_CODE_OAUTH_TOKEN=<token>   # from: claude setup-token
+export COPILOT_GITHUB_TOKEN=<token>      # fine-grained token with "Copilot Requests"
+```
+
+Set only one to test only that agent; the other is reported as skipped. The
+tokens are not saved in the VM. Do not commit them or paste them into a chat.
+
+### Step 3: Run the verification
+
+In the same terminal, start your agent from the repository root:
+
+```bash
+claude   # or: copilot
+```
+
+Then ask:
+
+```text
+verify edge pack skill
+```
+
+You can also run it without an agent on the host:
+
+```bash
+python3 edgepack-skills/skills/edgepack-verify/scripts/verify.py
+```
+
+Add `--agent claude` or `--agent copilot` to test one agent, or
+`--skill edgepack-detect` to test one skill.
+
+### Step 4: Read the report
+
+The report and a log for each case are saved under
+`~/.local/share/edgepack-vm/verify/<timestamp>/`.
+
+| Result | Meaning |
+|---|---|
+| PASS | The skill behaved as its eval expects |
+| FAIL | The skill did not behave as expected |
+| ERROR | The agent or VM did not run, so the skill was not judged |
+| UNGRADED | State checks passed, but the assertions could not be graded |
+| SKIPPED | Not tested |
+
+Cases that need other hardware or simulated conditions are skipped. A passing run
+does not validate GPU, NPU, IPU, TSN, or vPro hardware, and does not validate
+platform support when the CPU name is spoofed.
+
 ## Contribute
 
 Read the [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on submitting issues and pull requests.
